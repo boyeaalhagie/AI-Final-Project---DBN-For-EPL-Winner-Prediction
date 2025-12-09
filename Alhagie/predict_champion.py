@@ -151,16 +151,6 @@ def predict_champion_probability(team_name=None, points=None, gd=None, goals_for
         if disc_val:
             evidence['Goals_Against_Disc'] = disc_val
     
-    if shots_on_target is not None:
-        disc_val = get_discrete_value(shots_on_target, 'Shots_On_Target', training_df)
-        if disc_val:
-            evidence['Shots_On_Target_Disc'] = disc_val
-    
-    if num_injuries is not None:
-        disc_val = get_discrete_value(num_injuries, 'Num_Injuries', training_df)
-        if disc_val:
-            evidence['Num_Injuries_Disc'] = disc_val
-    
     if wins is not None:
         disc_val = get_discrete_value(wins, 'W', training_df)
         if disc_val:
@@ -184,7 +174,18 @@ def predict_champion_probability(team_name=None, points=None, gd=None, goals_for
                 'probability': None
             }
         
-        query_result = inference.query(variables=['Champion'], evidence=evidence)
+        # Ensure all evidence values are strings (required by pgmpy)
+        evidence_str = {k: str(v) for k, v in evidence.items()}
+        
+        try:
+            query_result = inference.query(variables=['Champion'], evidence=evidence_str)
+        except Exception as e:
+            # If inference fails, return error
+            return {
+                'error': f'Inference failed: {str(e)}',
+                'probability': None,
+                'evidence_used': evidence_str
+            }
         
         # Handle different return formats from pgmpy
         if hasattr(query_result, 'values'):
@@ -193,17 +194,62 @@ def predict_champion_probability(team_name=None, points=None, gd=None, goals_for
                 # Check the state names to determine which is champion
                 if hasattr(query_result, 'state_names') and 'Champion' in query_result.state_names:
                     state_names = query_result.state_names['Champion']
+                    # Find the index for '1' (champion)
                     if '1' in state_names:
                         champ_idx = state_names.index('1')
                         prob_champion = float(values[champ_idx])
+                    elif '0' in state_names:
+                        # If only '0' exists, champion probability is 0
+                        prob_champion = 0.0
                     else:
-                        prob_champion = float(values[1])  # Default to index 1
+                        # Try to infer: usually ['0', '1'] or [0, 1]
+                        # If state_names[1] exists and looks like champion, use values[1]
+                        if len(state_names) >= 2:
+                            # Check if second state is champion
+                            if str(state_names[1]) in ['1', 'True', 'Champion']:
+                                prob_champion = float(values[1])
+                            else:
+                                prob_champion = float(values[0])
+                        else:
+                            prob_champion = float(values[0])
                 else:
-                    prob_champion = float(values[1])  # Default to index 1 for '1'
+                    # No state names - assume standard order: [P(0), P(1)]
+                    # Index 1 should be P(Champion=1)
+                    prob_champion = float(values[1])
             else:
+                # Only one value - this shouldn't happen for binary variable
                 prob_champion = float(values[0])
         else:
-            prob_champion = 0.5  # Fallback
+            # Query result doesn't have 'values' - this is unexpected
+            # Try alternative methods to extract probability
+            try:
+                # Sometimes pgmpy returns a Factor object with different structure
+                if hasattr(query_result, 'get_value'):
+                    try:
+                        prob_champion = float(query_result.get_value(Champion='1'))
+                    except:
+                        prob_champion = 0.0
+                elif hasattr(query_result, 'to_factor'):
+                    factor = query_result.to_factor()
+                    if hasattr(factor, 'values'):
+                        if len(factor.values) >= 2:
+                            prob_champion = float(factor.values[1])
+                        else:
+                            prob_champion = float(factor.values[0])
+                    else:
+                        prob_champion = 0.0
+                elif hasattr(query_result, 'values'):
+                    # Maybe it's nested
+                    if len(query_result.values) >= 2:
+                        prob_champion = float(query_result.values[1])
+                    else:
+                        prob_champion = float(query_result.values[0])
+                else:
+                    # Last resort: return 0 (not champion)
+                    prob_champion = 0.0
+            except Exception as e:
+                # If all extraction methods fail, return 0
+                prob_champion = 0.0
         
         result = {
             'team_name': team_name or 'Unknown',
@@ -251,8 +297,6 @@ Examples:
     parser.add_argument('--last_yr_position', type=int, required=True, 
                        help='Last year position (1-20) for --type current, OR current year position for --type next')
     parser.add_argument('--team_value', type=float, required=True, help='Team market value')
-    parser.add_argument('--shots_on_target', type=float, help='Shots on target (current season for --type current, projected for --type next)')
-    parser.add_argument('--num_injuries', type=float, help='Number of injuries (current season for --type current, projected for --type next)')
     parser.add_argument('--wins', type=float, help='Number of wins (current season for --type current, projected for --type next)')
     parser.add_argument('--draws', type=float, help='Number of draws (current season for --type current, projected for --type next)')
     parser.add_argument('--losses', type=float, help='Number of losses (current season for --type current, projected for --type next)')
@@ -272,8 +316,6 @@ Examples:
         goals_against=args.goals_against,
         last_yr_position=args.last_yr_position,
         team_value=args.team_value,
-        shots_on_target=args.shots_on_target,
-        num_injuries=args.num_injuries,
         wins=args.wins,
         draws=args.draws,
         losses=args.losses,
@@ -296,12 +338,12 @@ Examples:
     
     print(f"\nChampion Probability: {result['probability']:.4f} ({result['probability_percent']:.2f}%)")
     
-    if result['probability'] > 0.5:
-        print("High probability of becoming champion!")
-    elif result['probability'] > 0.3:
-        print("Moderate probability of becoming champion")
-    else:
-        print("Low probability of becoming champion")
+    # if result['probability'] > 0.5:
+    #     print("High probability of becoming champion!")
+    # elif result['probability'] > 0.3:
+    #     print("Moderate probability of becoming champion")
+    # else:
+    #     print("Low probability of becoming champion")
     
     print(f"\nEvidence used (discretized values):")
     for key, value in result['evidence_used'].items():

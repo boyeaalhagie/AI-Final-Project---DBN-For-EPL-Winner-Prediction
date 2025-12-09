@@ -3,7 +3,7 @@
 Training script for Bayesian Network EPL Champion Prediction Model
 
 This script:
-1. Loads training data (2014-2019)
+1. Loads training data (2014-2024)
 2. Preprocesses and discretizes variables
 3. Creates and trains the Bayesian Network
 4. Saves the trained model and necessary preprocessing data
@@ -37,10 +37,7 @@ def main():
     
     # Step 1: Load the dataset
     print("\n[1/6] Loading dataset...")
-    df = pd.read_csv('./data/data copy.csv')
-    
-    # Filter to only include data up to 2018 for training
-    df = df[df['Season'] <= 2019].copy()
+    df = pd.read_csv('../data/epl data 2014-2024.csv')
     
     print(f"Training dataset shape: {df.shape}")
     print(f"Seasons in training data: {df['Season'].min()} to {df['Season'].max()}")
@@ -54,8 +51,7 @@ def main():
     
     # Step 3: Discretize continuous variables
     print("\n[3/6] Discretizing continuous variables...")
-    continuous_vars = ['Points', 'Goals_For', 'Goals_Against', 'GD', 'Team_Value', 
-                       'Shots_On_Target', 'Num_Injuries', 'W', 'D', 'L']
+    continuous_vars = ['Points', 'Goals_For', 'Goals_Against', 'GD', 'Team_Value', 'W', 'D', 'L']
     
     for var in continuous_vars:
         df_processed = discretize_variable(df_processed, var, bins=3)
@@ -70,8 +66,7 @@ def main():
     # Step 4: Prepare data for Bayesian Network
     print("\n[4/6] Preparing data for Bayesian Network...")
     bn_columns = ['Champion', 'Points_Disc', 'Goals_For_Disc', 'Goals_Against_Disc', 
-                  'GD_Disc', 'Team_Value_Disc', 'Last_Yr_Position_Disc', 
-                  'Shots_On_Target_Disc', 'Num_Injuries_Disc', 'W_Disc', 'D_Disc', 'L_Disc']
+                  'GD_Disc', 'Team_Value_Disc', 'Last_Yr_Position_Disc', 'W_Disc', 'D_Disc', 'L_Disc']
     
     df_bn = df_processed[bn_columns].copy()
     
@@ -95,9 +90,6 @@ def main():
         ('W_Disc', 'Points_Disc'),
         ('D_Disc', 'Points_Disc'),
         ('L_Disc', 'Points_Disc'),
-        ('Shots_On_Target_Disc', 'Goals_For_Disc'),
-        ('Num_Injuries_Disc', 'Goals_For_Disc'),
-        ('Num_Injuries_Disc', 'Goals_Against_Disc'),
         
         # Final outcome
         ('Points_Disc', 'Champion'),
