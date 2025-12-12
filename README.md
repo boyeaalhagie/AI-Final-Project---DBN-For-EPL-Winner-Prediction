@@ -38,7 +38,7 @@ Together, these models provide complementary approaches to EPL champion predicti
   - `README_PREDICTION.md` - Quick reference guide for command-line usage examples of the prediction scripts
 
 - **`Adrian/`** - Contains the Hidden Markov Model implementation for EPL champion prediction
-  - `HMM.ipynb` - Jupyter notebook containing the HMM implementation (to be documented by Adrian)
+  - `HMM.ipynb` - Jupyter notebook containing the HMM implementation 
 
 - **`data/`** - Contains the EPL dataset
   - `epl data 2014-2024.csv` - Historical EPL data from 2014-2024 used for training both models
