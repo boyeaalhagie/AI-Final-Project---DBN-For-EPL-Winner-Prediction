@@ -1,22 +1,13 @@
 #!/usr/bin/env python
 """
-Predict Top 5 EPL Champions for any year using Bayesian Network
+Predicts the top 5 EPL champions for any year using Bayesian Network.
 
-This script:
-1. Loads team data for the prediction year (uses previous year's data)
-2. Predicts champion probability for each team
-3. Ranks teams by probability
-4. Displays top 5 teams with their probabilities
+This script predicts the top 5 most likely champions for any given year by evaluating all teams
+in the Premier League. It calculates average statistics from historical data and uses the
+most recent season's position to make predictions.
 
-Usage:
-    # Predict for 2018 (uses 2017 data)
-    python predict_top5_any_year.py --year 2018
-    
-    # Predict for 2019 (uses 2018 data)
-    python predict_top5_any_year.py --year 2019
-    
-    # Predict for 2025 (uses 2024 data)
-    python predict_top5_any_year.py --year 2025
+Author: Alhagie
+Project: AI Final Project - DBN For EPL Winner Prediction
 """
 
 import pandas as pd
@@ -28,18 +19,11 @@ from predict_champion import predict_champion_probability
 
 def predict_top5_for_year(year, model_path='trained_bayesian_model.pkl'):
     """
-    Predict top 5 champions for a given year
-    
-    Parameters:
-    -----------
-    year : int
-        Year to predict for (e.g., 2018, 2019, 2025)
-    model_path : str
-        Path to trained model file
-        
-    Returns:
-    --------
-    pandas.DataFrame : DataFrame with teams ranked by probability
+    Predicts champion probabilities for all teams and ranks them for a given year using historical averages.
+
+    :param year: Year to predict for (e.g., 2018, 2019, 2025). Must be >= 2015
+    :param model_path: Path to trained model file (default: 'trained_bayesian_model.pkl')
+    :return: DataFrame with teams ranked by probability, or None if error occurs
     """
     try:
         # Load the trained model to get training data for discretization
@@ -209,7 +193,11 @@ def predict_top5_for_year(year, model_path='trained_bayesian_model.pkl'):
 
 def display_top5(df_results, year):
     """
-    Display top 5 teams in the requested format
+    Formats and displays the top 5 predicted champions for a given year.
+
+    :param df_results: DataFrame returned by predict_top5_for_year() with teams ranked by probability
+    :param year: Year being predicted (for display purposes)
+    :return: Subset of df_results containing only the top 5 teams
     """
     if df_results is None or df_results.empty:
         print("No results to display.")
@@ -253,6 +241,11 @@ def display_top5(df_results, year):
     return top5
 
 def main():
+    """
+    Main function for command-line interface that generates predictions and displays top 5 results.
+
+    :return: Full results DataFrame with all teams ranked by probability, or None if prediction fails
+    """
     parser = argparse.ArgumentParser(
         description='Predict Top 5 EPL Champions for any year',
         formatter_class=argparse.RawDescriptionHelpFormatter,

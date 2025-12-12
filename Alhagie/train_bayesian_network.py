@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 """
-Training script for Bayesian Network EPL Champion Prediction Model
+Training script for Bayesian Network EPL champion prediction model.
 
-This script:
-1. Loads training data (2014-2024)
-2. Preprocesses and discretizes variables
-3. Creates and trains the Bayesian Network
-4. Saves the trained model and necessary preprocessing data
+This script trains a Discrete Bayesian Network model to predict EPL championship winners
+based on team performance statistics. It loads historical data, discretizes variables,
+defines network structure, trains the model using Maximum Likelihood Estimation, and saves
+the trained model to a pickle file.
+
+Author: Alhagie
+Project: AI Final Project - DBN For EPL Winner Prediction
 """
 
 import pandas as pd
@@ -19,9 +21,16 @@ from sklearn.model_selection import train_test_split
 import warnings
 warnings.filterwarnings('ignore')
 
+
 def discretize_variable(data, column, bins=3, labels=None):
     """
-    Discretize a continuous variable into bins using quantile-based binning
+    Discretizes a continuous variable into categorical bins using quantile-based binning.
+
+    :param data: The DataFrame containing the column to discretize
+    :param column: Name of the continuous column to discretize
+    :param bins: Number of bins to create (default: 3)
+    :param labels: Custom labels for bins. If None, defaults to ['Low', 'Medium', 'High'] for 3 bins
+    :return: DataFrame with new column '{column}_Disc' containing discretized values
     """
     if labels is None:
         labels = ['Low', 'Medium', 'High'] if bins == 3 else [f'Bin_{i+1}' for i in range(bins)]
@@ -31,6 +40,11 @@ def discretize_variable(data, column, bins=3, labels=None):
     return data
 
 def main():
+    """
+    Trains the Bayesian Network model using historical EPL data and saves it to a pickle file.
+
+    :return: None
+    """
     print("="*60)
     print("BAYESIAN NETWORK TRAINING FOR EPL CHAMPION PREDICTION")
     print("="*60)
@@ -126,7 +140,7 @@ def main():
     model_data = {
         'model': model,
         'inference': inference,
-        'training_df': df,  # Original training data for quantile calculations
+        'training_df': df,  
         'network_edges': manual_edges,
         'continuous_vars': continuous_vars
     }

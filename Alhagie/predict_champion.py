@@ -1,27 +1,11 @@
-#!/usr/bin/env python
 """
-Prediction script for Bayesian Network EPL Champion Prediction Model
+Prediction script for Bayesian Network EPL champion prediction model.
+This script loads a trained Bayesian Network model and predicts the probability of a team
+becoming EPL champion based on their statistics. Supports both current year and next year
+prediction modes.
 
-This script loads a trained model and makes predictions for a team based on their statistics.
-Supports two types of predictions:
-1. Current Year: Predict champion for the current season
-2. Next Year: Predict champion for the next season
-
-Usage:
-    # Current year prediction (default)
-    python predict_champion.py --team "Team Name" --points 95 --gd 60 --goals_for 90 --last_yr_position 2 --team_value 800
-    
-    # Next year prediction
-    python predict_champion.py --team "Team Name" --points 95 --gd 60 --goals_for 90 --last_yr_position 2 --team_value 800 --type next
-    
-    Or use as a function:
-    from predict_champion import predict_champion_probability
-    # Current year
-    prob = predict_champion_probability(team_name="Liverpool", points=99, gd=52, goals_for=85, 
-                                        last_yr_position=2, team_value=1000, prediction_type='current')
-    # Next year
-    prob = predict_champion_probability(team_name="Liverpool", points=95, gd=50, goals_for=88, 
-                                        last_yr_position=3, team_value=1000, prediction_type='next')
+Author: Alhagie
+Project: AI Final Project - DBN For EPL Winner Prediction
 """
 
 import pandas as pd
@@ -32,7 +16,12 @@ import sys
 
 def get_discrete_value(value, column, train_data):
     """
-    Discretize a value based on training data quantiles
+    Discretizes a continuous value into a categorical category using training data quantiles.
+
+    :param value: The continuous value to discretize (e.g., 95 points, +52 goal difference)
+    :param column: Name of the column in training data (e.g., 'Points', 'GD', 'Goals_For')
+    :param train_data: The original training DataFrame used to calculate quantile thresholds
+    :return: Discretized category: 'Low', 'Medium', or 'High'. Returns None if value is NaN or None
     """
     if pd.isna(value) or value is None:
         return None
@@ -54,44 +43,23 @@ def predict_champion_probability(team_name=None, points=None, gd=None, goals_for
                                  draws=None, losses=None, model_path='trained_bayesian_model.pkl',
                                  prediction_type='current'):
     """
-    Predict champion probability for a team given their statistics
-    
-    Parameters:
-    -----------
-    team_name : str, optional
-        Name of the team
-    points : int/float
-        Total points (current season for 'current', projected for 'next')
-    gd : int/float
-        Goal difference (current season for 'current', projected for 'next')
-    goals_for : int/float
-        Goals scored (current season for 'current', projected for 'next')
-    goals_against : int/float, optional
-        Goals conceded (current season for 'current', projected for 'next')
-    last_yr_position : int
-        Last year's position in the league (for 'current')
-        OR current year's position (for 'next')
-    team_value : float
-        Team market value
-    shots_on_target : int/float, optional
-        Shots on target (current season for 'current', projected for 'next')
-    num_injuries : int/float, optional
-        Number of injuries (current season for 'current', projected for 'next')
-    wins : int/float, optional
-        Number of wins (current season for 'current', projected for 'next')
-    draws : int/float, optional
-        Number of draws (current season for 'current', projected for 'next')
-    losses : int/float, optional
-        Number of losses (current season for 'current', projected for 'next')
-    model_path : str
-        Path to the saved model file
-    prediction_type : str
-        Type of prediction: 'current' (current year) or 'next' (next year)
-        Default: 'current'
-        
-    Returns:
-    --------
-    dict : Dictionary with prediction results
+    Predicts the probability of a team becoming EPL champion using the trained Bayesian Network.
+
+    :param team_name: Name of the team (optional)
+    :param points: Total points (current season for 'current', projected for 'next')
+    :param gd: Goal difference (current season for 'current', projected for 'next')
+    :param goals_for: Goals scored (current season for 'current', projected for 'next')
+    :param goals_against: Goals conceded (optional)
+    :param last_yr_position: Last year's position in the league (for 'current') OR current year's position (for 'next')
+    :param team_value: Team market value
+    :param shots_on_target: Shots on target (optional)
+    :param num_injuries: Number of injuries (optional)
+    :param wins: Number of wins (optional)
+    :param draws: Number of draws (optional)
+    :param losses: Number of losses (optional)
+    :param model_path: Path to the saved model file
+    :param prediction_type: Type of prediction: 'current' (current year) or 'next' (next year). Default: 'current'
+    :return: Dictionary containing 'team_name', 'probability', 'probability_percent', 'evidence_used', 'prediction_type', and 'error' (None if successful)
     """
     try:
         # Load the trained model
@@ -270,6 +238,11 @@ def predict_champion_probability(team_name=None, points=None, gd=None, goals_for
         }
 
 def main():
+    """
+    Main function for command-line interface that parses arguments and displays prediction results.
+
+    :return: Result dictionary from predict_champion_probability()
+    """
     parser = argparse.ArgumentParser(
         description='Predict EPL Champion Probability using Bayesian Network',
         formatter_class=argparse.RawDescriptionHelpFormatter,
