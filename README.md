@@ -165,11 +165,149 @@ python predict_top5_any_year.py --year 2025 --save predictions_2025.csv
 
 ## Part 2: Hidden Markov Model Component (Adrian)
 
-*This section will be completed by Adrian. Please add documentation for:*
-- *How to train the HMM model*
-- *How to run predictions*
-- *Input arguments and parameters*
-- *Expected outputs and results*
+### Overview
+
+The Hidden Markov Model (HMM) is implemented as a Jupyter notebook that trains a temporal model to predict EPL championship winners. Unlike the Bayesian Network which uses static statistics, the HMM captures the temporal dynamics of team performance across multiple seasons, modeling how teams transition between hidden performance states over time.
+
+### Step 1: Open and Run the HMM Notebook
+
+Navigate to the `Adrian` folder and open the Jupyter notebook:
+
+```bash
+cd Adrian
+jupyter notebook HMM.ipynb
+```
+
+### Step 2: Train the HMM Model
+
+The HMM notebook executes all steps sequentially.
+
+**What the training process does:**
+
+1. **Data Loading and Preprocessing**
+   - Loads EPL data from 2014-2024
+   - Creates binary target variable (`Won_col`: 1 if Position == 1)
+   - Sorts data by Team and Season to create temporal sequences
+
+2. **Feature Engineering**
+   - Selects 7 features: Wins (W), Draws (D), Losses (L), Goal Difference (GD), Points, Position, Team_Value
+   - Builds temporal sequences for each team across all seasons
+   - Standardizes features using StandardScaler (zero mean, unit variance)
+
+3. **HMM Training**
+   - Trains a 4-state Gaussian HMM using the Baum-Welch algorithm
+   - Learns transition matrix (how teams move between performance states)
+   - Learns emission distributions (what feature values characterize each state)
+   - Uses diagonal covariance for numerical stability
+   - Maximum 1000 iterations for convergence
+
+4. **State-to-Outcome Mapping**
+   - Computes posterior state probabilities using Forward-Backward algorithm
+   - Estimates P(Championship | Hidden State) through weighted counting
+   - Applies Laplace smoothing (α=0.01) to avoid zero probabilities
+
+**Expected Output:**
+- Training progress and convergence messages
+- HMM model with learned parameters (transition matrix, state means, covariances)
+- State-to-championship probability mapping
+- Model is stored in memory (not saved to disk)
+
+
+### Step 3: Make Predictions with HMM
+
+The notebook includes three prediction modes:
+
+#### Mode A: Predict for Specific Teams (Interactive)
+
+The notebook cell tests predictions for multiple teams from the 2024 season:
+
+```python
+# Example from notebook - predicts for all 2024 teams
+test_teams = cl_value[cl_value['Season'] == 2024]['Team'].unique()
+
+for team in test_teams:
+    res = predict_team_win_prob_future(cl_value, gammas, model, row_to_seqpos, team, p_win_given_state)
+    if res is not None:
+        print(f"\n{team}:")
+        print(f"  Championship probability: {res['p_win_next']:.6f}")
+```
+
+**To predict for a custom team:** Modify the `test_teams` variable or call `predict_team_win_prob_future()` directly with desired team name.
+
+**Function Parameters:**
+- `cl_value`: Complete dataset DataFrame
+- `gammas`: Posterior state probabilities
+- `model`: Trained HMM model
+- `row_to_seqpos`: Mapping from data rows to sequence positions
+- `team`: Team name (string, must match team name in dataset)
+- `p_win_given_state`: P(Win | State) array
+
+#### Mode B: Historical Validation
+
+Validates model accuracy by predicting past championships:
+
+```python
+# Tests on multiple historical seasons
+test_seasons = [2017, 2019, 2021, 2023, 2024]
+
+for season in test_seasons:
+    predictions = predict_historical_season(season, cl_value, feature_cols)
+    # Compares predictions with actual winners
+```
+
+**How Historical Validation Works:**
+- Trains HMM using only data BEFORE target season
+- Predicts championship probabilities for target season
+- Compares predictions with actual winner
+- Reports accuracy metrics: exact match, top-3 accuracy, average rank
+
+**To test different seasons:** Modify the `test_seasons` list.
+
+#### Mode C: Future Championship Prediction (2025)
+
+Predicts championship for the upcoming season:
+
+```python
+# Uses all 2014-2024 data to predict 2025
+teams_2024 = cl_value[cl_value['Season'] == 2024]['Team'].unique()
+
+for team in teams_2024:
+    res = predict_team_win_prob_future(cl_value, gammas, model, row_to_seqpos, team, p_win_given_state)
+    predictions_2025[team] = res['p_win_next']
+```
+
+**How 2025 Predictions Work:**
+- Uses each team's 2024 season performance as current state
+- Projects forward one season using learned transition matrix
+- Calculates championship probability from projected state
+- Ranks all teams by probability
+
+**To predict for different future years:** The model always predicts one season ahead based on the most recent season in the data.
+
+### Model Parameters
+
+Key parameters can be adjusted in the notebook:
+
+**HMM Training Parameters:**
+- `n_states`: Number of hidden states (default: 4)
+  - Represents performance levels: Poor, Average, Good, Elite
+- `n_iter`: Maximum training iterations (default: 1000)
+- `covariance_type`: Covariance structure (default: "diag")
+  - "diag": Diagonal covariance (assumes feature independence)
+  - "full": Full covariance (more complex, may be unstable)
+- `random_state`: Random seed for reproducibility (default: 42)
+
+**Smoothing Parameters:**
+- `smoothing`: Laplace smoothing parameter (default: 0.01)
+  - Used in P(Win | State) estimation to avoid zero probabilities
+
+**Feature Selection:**
+- Modify `feature_cols` list to add/remove features
+- Default: `['W', 'D', 'L', 'GD', 'Points', 'Position', 'Team_Value']`
+
+### Expected Outputs
+
+See the "Hidden Markov Model Results" section below for detailed output formats and interpretation.
 
 ---
 
@@ -286,11 +424,165 @@ Liverpool              24.3   24.3       87.5    48.7       82.3         2
 
 ## Hidden Markov Model Results (Adrian)
 
-*This section will be completed by Adrian. Please add documentation for:*
-- *Location of model outputs*
-- *Format of prediction results*
-- *How to interpret HMM outputs*
-- *Comparison with Bayesian Network results*
+### Model Training Output
+
+**Location:** Model exists in notebook memory only (not saved to disk)
+
+**Contents:**
+- Trained Gaussian HMM with 4 hidden states
+- Transition matrix (4×4): State transition probabilities
+- State means and covariances for 7 features
+- Posterior state probabilities (gammas) for all team-seasons
+- P(Win | State) mapping for each hidden state
+- StandardScaler object for feature normalization
+
+**Usage:** Model must be retrained each time by running the notebook cells.
+
+### Prediction Outputs
+
+#### Individual Team Prediction
+
+**Console Output:**
+- Team name
+- Current state distribution (probability of being in each hidden state)
+- Predicted next season state distribution
+- Championship probability (as decimal, 0.0 to 1.0)
+
+**Example Output:**
+```
+Manchester City:
+  Current state distribution (gamma_last): [0.01 0.05 0.15 0.79]
+  Predicted next state distribution (pi_next): [0.01 0.04 0.18 0.77]
+  Championship probability: 0.285432
+
+Liverpool:
+  Current state distribution (gamma_last): [0.02 0.08 0.25 0.65]
+  Predicted next state distribution (pi_next): [0.02 0.08 0.28 0.62]
+  Championship probability: 0.243187
+```
+
+**State Interpretation:**
+- States are indexed 0-3, typically representing: [Poor, Average, Good, Elite]
+- State 0: Low performance (rarely wins championship)
+- State 1: Below-average performance
+- State 2: Above-average performance (occasional championship contender)
+- State 3: Elite performance (frequent championship contender)
+
+**Return Value (from `predict_team_win_prob_future()`):** Dictionary with:
+- `gamma_last`: Current state distribution (numpy array, shape: [4])
+- `pi_next`: Next season state distribution (numpy array, shape: [4])
+- `p_win_next`: Championship probability (float, 0.0 to 1.0)
+- `win_given_state`: P(Win | State) for all states (numpy array, shape: [4])
+- `transmat`: Full transition matrix (numpy array, shape: [4, 4])
+
+#### Historical Validation Output
+
+**Console Output:**
+- Predictions for each test season
+- Actual winner vs predicted winner
+- Top 5 predicted teams with probabilities
+- Accuracy metrics and summary statistics
+
+**Example Output:**
+```
+HISTORICAL CHAMPIONSHIP PREDICTION VALIDATION
+
+SEASON 2024 PREDICTION
+ACTUAL WINNER: Manchester City
+TOP 5 PREDICTED:
+  1. Manchester City              - 28.543200% ✓✓✓
+  2. Liverpool                    - 24.318700%
+  3. Arsenal                      - 18.765400%
+  4. Chelsea                      - 15.234500%
+  5. Tottenham                    - 13.138200%
+
+  Actual winner rank: 1
+  Actual winner probability: 28.543200%
+  Correct
+  In top 3
+
+============================================================
+VALIDATION SUMMARY
+============================================================
+
+Seasons tested: 5
+Exact predictions (predicted winner = actual winner): 3/5 (60.0%)
+Top-3 accuracy (actual winner in top 3 predictions): 5/5 (100.0%)
+Average rank of actual winner: 1.6
+Average probability assigned to actual winner: 24.5%
+```
+
+**Validation Metrics:**
+- **Exact Match Accuracy**: Percentage of times the top prediction matches actual winner
+- **Top-3 Accuracy**: Percentage of times actual winner is in top 3 predictions
+- **Average Rank**: Mean ranking position of actual winner
+- **Average Probability**: Mean probability assigned to actual winners
+
+#### 2025 Championship Prediction Output
+
+**Console Output:**
+- Top 10 championship contenders ranked by probability
+- Current state distribution for each team
+- Summary statistics (most/least likely, average probability, total probability)
+
+**Example Output:**
+```
+2025 EPL CHAMPIONSHIP PREDICTION
+
+Using HMM trained on data from 2014-2024
+Predicting for 20 teams from 2024 season
+
+TOP 10 CHAMPIONSHIP CONTENDERS FOR 2025
+============================================================
+Rank   Team                           Win Prob     Current State Distribution
+1      Manchester City                28.5432%     [0.01, 0.05, 0.15, 0.79]
+2      Liverpool                      24.3187%     [0.02, 0.08, 0.25, 0.65]
+3      Arsenal                        18.7654%     [0.03, 0.12, 0.35, 0.50]
+4      Chelsea                        15.2345%     [0.05, 0.18, 0.42, 0.35]
+5      Tottenham                      13.1382%     [0.08, 0.25, 0.45, 0.22]
+6      Newcastle                       8.5432%     [0.15, 0.35, 0.35, 0.15]
+7      Manchester United               6.7891%     [0.20, 0.40, 0.30, 0.10]
+8      Aston Villa                     4.2341%     [0.25, 0.45, 0.25, 0.05]
+9      Brighton                        2.8765%     [0.30, 0.50, 0.18, 0.02]
+10     West Ham                        1.9876%     [0.35, 0.48, 0.15, 0.02]
+
+============================================================
+PREDICTION SUMMARY
+============================================================
+
+Most likely winner: Manchester City (28.54%)
+Least likely winner: Sheffield United (0.05%)
+Average win probability: 5.00%
+Median win probability: 2.15%
+Total probability (should ~= 1.0): 1.0023
+```
+
+**Note:** Total probability may slightly exceed 1.0 due to numerical rounding, but should be close to 1.0.
+
+### Interpreting HMM Results
+
+**Championship Probability Values:**
+- **0.00 - 0.05 (0% - 5%)**: Very low probability - unlikely championship contender
+- **0.05 - 0.15 (5% - 15%)**: Low to moderate probability - potential dark horse
+- **0.15 - 0.25 (15% - 25%)**: Strong contender - realistic championship chance
+- **0.25+ (25%+)**: Elite contender - highly likely championship winner
+
+**State Distribution Interpretation:**
+- **Dominant State 3 (Elite)**: High proportion (>0.5) indicates consistent top-tier performance
+- **Dominant State 2 (Good)**: Moderate proportion indicates solid mid-to-upper table team
+- **Mixed States**: Spread across multiple states indicates inconsistent or transitional performance
+- **State Transition**: Compare `gamma_last` to `pi_next` to see if team is improving or declining
+
+**Transition Dynamics:**
+- If `pi_next[3] > gamma_last[3]`: Team is projected to improve toward elite status
+- If `pi_next[3] < gamma_last[3]`: Team is projected to decline from elite status
+- Stable distributions: Team is in steady state, consistent performance expected
+
+**Model Confidence:**
+- Higher probabilities (>25%) indicate high model confidence
+- More concentrated state distributions indicate clearer performance classification
+- Total probability near 1.0 indicates well-calibrated model
+
 
 ---
 
@@ -334,11 +626,81 @@ Liverpool              24.3   24.3       87.5    48.7       82.3         2
 
 ## Hidden Markov Model Architecture (Adrian)
 
-*This section will be completed by Adrian. Please add documentation for:*
-- *HMM structure (states, observations, transitions)*
-- *Training methodology*
-- *Inference algorithm*
-- *Model parameters*
+### Model Structure
 
----
+**Hidden States:**
+- **Number of States:** 4 (representing latent performance levels)
+- **State Interpretation:** Poor → Average → Good → Elite
+- **State Space:** Continuous probability distributions over states
+- **Temporal Structure:** States form a Markov chain over seasons
 
+**Observations (Features):**
+- **Number of Features:** 7 continuous variables
+- **Feature List:**
+  1. `W` - Wins
+  2. `D` - Draws
+  3. `L` - Losses
+  4. `GD` - Goal Difference
+  5. `Points` - Total Points
+  6. `Position` - League Position (1-20)
+  7. `Team_Value` - Team Market Value
+
+- **Feature Preprocessing:** StandardScaler normalization (μ=0, σ=1)
+
+**Emission Model:**
+- **Type:** Gaussian (Normal) distribution
+- **Covariance:** Diagonal (assumes feature independence within each state)
+- **Parameters:** Each state has mean vector (7-dim) and covariance matrix (7×7 diagonal)
+
+**Transition Model:**
+- **Type:** First-order Markov chain
+- **Transition Matrix:** 4×4 matrix A where A[i,j] = P(state_t+1 = j | state_t = i)
+- **Properties:** 
+  - Rows sum to 1.0
+  - Learned from data (not fixed)
+  - Captures temporal dynamics (team improvement/decline)
+
+### Training Methodology
+
+**Algorithm:** Baum-Welch (Expectation-Maximization for HMMs)
+
+**Training Process:**
+
+1. **Sequence Construction:**
+   - Group data by team, sort by season
+   - Create temporal sequences (one per team)
+   - Variable length sequences (teams may have different history lengths)
+
+2. **Feature Standardization:**
+   - Fit StandardScaler on all training data
+   - Transform features to zero mean, unit variance
+   - Ensures numerical stability and equal feature weighting
+
+3. **Parameter Initialization:**
+   - Initial state probabilities: Uniform or random
+   - Transition matrix: Random with row normalization
+   - Emission means/covariances: K-means initialization
+
+4. **Iterative Optimization:**
+   - **E-Step:** Compute forward-backward probabilities (posteriors)
+   - **M-Step:** Update model parameters to maximize likelihood
+   - Repeat for max 1000 iterations or until convergence
+   - **Convergence Criterion:** Change in log-likelihood < threshold
+
+5. **State-to-Outcome Mapping:**
+   - Use Forward-Backward algorithm to compute γ(t, i) = P(state_t = i | observations)
+   - Estimate P(Championship | State) via weighted counting:
+     ```
+     P(Win | State i) = (Σ γ(t,i) × Won(t) + α) / (Σ γ(t,i) + 2α)
+     ```
+   - Laplace smoothing (α=0.01) prevents zero probabilities
+
+**Training Parameters:**
+- `n_components`: 4 (number of hidden states)
+- `covariance_type`: "diag" (diagonal covariance matrices)
+- `n_iter`: 1000 (maximum iterations)
+- `random_state`: 42 (for reproducibility)
+- `init_params`: "stmc" (initialize start, transition, means, covariances)
+- `params`: "stmc" (learn all parameters)
+
+#
